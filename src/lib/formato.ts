@@ -39,3 +39,6 @@ export function diaRelativo(fecha: string) {
 }
 
 export const inicial = (texto: string | null | undefined) => (texto?.trim()[0] ?? '·').toUpperCase();
+
+const fmtHora = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+export const horaAhora = () => fmtHora.format(new Date());

@@ -1,12 +1,19 @@
 import { fail } from '@sveltejs/kit';
-import { eq } from 'drizzle-orm';
+import { and, desc, eq, isNull } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { cuentas, tarjetas } from '$lib/server/db/schema';
+import { clavesApi, cuentas, tarjetas } from '$lib/server/db/schema';
+import { crearClave } from '$lib/server/atajos';
 import { listarCuentas, listarTarjetas, listarUsuarios } from '$lib/server/catalogo';
 import { aCentimos } from '$lib/formato';
 
-export function load() {
-	return { cuentas: listarCuentas(), tarjetas: listarTarjetas(), usuarios: listarUsuarios() };
+export function load({ locals }) {
+	const claves = db
+		.select({ id: clavesApi.id, nombre: clavesApi.nombre, usadoEn: clavesApi.usadoEn })
+		.from(clavesApi)
+		.where(and(eq(clavesApi.usuarioId, locals.usuario!.id), isNull(clavesApi.anuladoEn)))
+		.orderBy(desc(clavesApi.id))
+		.all();
+	return { cuentas: listarCuentas(), tarjetas: listarTarjetas(), usuarios: listarUsuarios(), claves };
 }
 
 const TIPOS = ['corriente', 'ahorro', 'inversion', 'efectivo', 'prestamo'] as const;
@@ -46,6 +53,18 @@ export const actions = {
 			.values({ nombreCartera, cuentaId, ultimos4, usuarioId: Number(texto(f, 'usuarioId')) || null })
 			.run();
 		return { donde: 'tarjeta', ok: true };
+	},
+	clave: async ({ request, locals }) => {
+		const nombre = texto(await request.formData(), 'nombre');
+		if (!nombre) return fail(400, { donde: 'clave', error: 'Ponle un nombre, por ejemplo «iPhone de Dani».' });
+		return { donde: 'clave', clave: crearClave(locals.usuario!.id, nombre), nombre };
+	},
+	anularClave: async ({ request, locals }) => {
+		const id = Number((await request.formData()).get('id'));
+		db.update(clavesApi)
+			.set({ anuladoEn: Date.now() })
+			.where(and(eq(clavesApi.id, id), eq(clavesApi.usuarioId, locals.usuario!.id)))
+			.run();
 	},
 	borrarTarjeta: async ({ request }) => {
 		const id = Number((await request.formData()).get('id'));

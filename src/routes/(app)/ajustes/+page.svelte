@@ -13,6 +13,18 @@
 		prestamo: 'Préstamo'
 	};
 	const BANCOS = ['CaixaBank', 'BBVA', 'Kutxabank', 'Trade Republic', 'Efectivo'];
+
+	let copiada = $state(false);
+	async function copiar(t: string) {
+		try {
+			await navigator.clipboard.writeText(t);
+			copiada = true;
+		} catch {
+			copiada = false;
+		}
+	}
+	const cuando = (ms: number | null) =>
+		ms ? `Usada el ${new Date(ms).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}` : 'Sin usar todavía';
 </script>
 
 <svelte:head><title>Ajustes · Nido</title></svelte:head>
@@ -127,7 +139,49 @@
 	{/if}
 </section>
 
+<section>
+	<div class="cabecera"><h2>Atajos del iPhone y del Mac</h2><a href="/ajustes/atajos">Cómo se montan</a></div>
+	<p class="vacio" style="margin-top: 6px">
+		Cada dispositivo usa su propia clave. Si pierdes el móvil, quita su clave y deja de funcionar.
+	</p>
+	{#each data.claves as k (k.id)}
+		<div class="fila">
+			<div class="av">
+				<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="15" r="4" /><path d="M11 12l9-9M17 6l3 3" /></svg>
+			</div>
+			<div class="cuerpo">
+				<div class="t1">{k.nombre}</div>
+				<div class="t2">{cuando(k.usadoEn)}</div>
+			</div>
+			<form method="POST" action="?/anularClave" use:enhance>
+				<input type="hidden" name="id" value={k.id} />
+				<button class="btn2" aria-label="Quitar la clave {k.nombre}">Quitar</button>
+			</form>
+		</div>
+	{/each}
+
+	{#if form?.donde === 'clave' && form.clave}
+		<div class="caja nueva-clave" role="status">
+			<strong>Clave para {form.nombre}</strong>
+			<span class="t2">Cópiala ahora en el atajo: no se vuelve a mostrar.</span>
+			<code>{form.clave}</code>
+			<button type="button" class="btn peque" onclick={() => copiar(form.clave)}>{copiada ? 'Copiada' : 'Copiar clave'}</button>
+		</div>
+	{/if}
+
+	<form method="POST" action="?/clave" use:enhance class="marco formulario">
+		<div class="campo">
+			<label for="k-nombre">Nueva clave para</label>
+			<input id="k-nombre" name="nombre" placeholder="iPhone de {data.usuario.nombre}" required />
+		</div>
+		{#if form?.donde === 'clave' && form.error}<p class="error">{form.error}</p>{/if}
+		<button class="btn">Crear clave</button>
+	</form>
+</section>
+
 <style>
+	.nueva-clave { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+	.nueva-clave code { font-size: 13px; word-break: break-all; padding: 10px 12px; background: var(--bg); border-radius: 10px; user-select: all; }
 	section { display: flex; flex-direction: column; }
 	section h2 { margin-bottom: 4px; }
 	.formulario { margin-top: 12px; }
