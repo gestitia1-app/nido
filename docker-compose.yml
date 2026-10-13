@@ -1,0 +1,14 @@
+services:
+  nido:
+    build: .
+    container_name: nido
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      # Solo accesible desde el propio servidor; nginx hace de puerta de entrada
+      - "127.0.0.1:8095:3000"
+    volumes:
+      - nido-data:/data
+
+volumes:
+  nido-data:
