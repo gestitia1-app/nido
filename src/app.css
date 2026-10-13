@@ -39,3 +39,35 @@ h2 { font-size: 20px; font-weight: 600; }
 .cifra { font-size: 40px; font-weight: 600; letter-spacing: -0.025em; font-variant-numeric: tabular-nums; }
 .etiqueta { font-size: 14px; font-weight: 500; color: var(--muted); }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* --- piezas comunes --- */
+.fila { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.fila:last-child { border-bottom: 0; }
+.av { width: 40px; height: 40px; border-radius: 20px; background: var(--soft); display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 600; flex: none; }
+.cuerpo { flex: 1; min-width: 0; }
+.t1 { font-size: 16px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.t2 { font-size: 13px; color: var(--muted); margin-top: 2px; }
+.imp { font-size: 16px; font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; flex: none; }
+.imp.ingreso { color: var(--pos); }
+.cabecera { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.cabecera a { font-size: 14px; font-weight: 500; color: var(--muted); }
+.caja { padding: 16px; border-radius: 18px; background: var(--surface); }
+.marco { padding: 16px; border-radius: 18px; border: 1px solid var(--line); display: flex; flex-direction: column; gap: 14px; }
+.btn { height: 48px; padding: 0 22px; border-radius: 24px; border: 0; background: var(--ink); color: var(--bg); font-size: 16px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.btn.grande { height: 56px; border-radius: 28px; font-size: 17px; width: 100%; }
+.btn.peque { height: 40px; padding: 0 18px; font-size: 14px; }
+.btn2 { height: 40px; padding: 0 18px; border-radius: 20px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font-size: 14px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.btn:disabled, .btn2:disabled { opacity: 0.5; cursor: default; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { height: 36px; padding: 0 14px; border-radius: 18px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font-size: 14px; font-weight: 500; cursor: pointer; }
+.chip.on { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.seg { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--soft); }
+.seg button { flex: 1; height: 40px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font-size: 15px; font-weight: 500; cursor: pointer; }
+.seg button.on { background: var(--bg); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
+.campo { display: flex; flex-direction: column; gap: 6px; }
+.campo label, .campo .lbl { font-size: 13px; font-weight: 500; color: var(--muted); }
+.campo input, .campo select, .campo textarea { height: 46px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); font-size: 16px; }
+.campo textarea { height: auto; min-height: 80px; padding: 12px 14px; }
+.aviso { font-size: 13px; font-weight: 500; color: var(--warn); background: var(--warn-bg); border-radius: 8px; padding: 5px 10px; align-self: flex-start; }
+.error { color: var(--warn); font-weight: 500; margin: 0; }
+.vacio { color: var(--muted); font-size: 15px; line-height: 1.45; margin: 0; }
