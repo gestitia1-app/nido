@@ -20,6 +20,7 @@ export function load({ locals }) {
 	const reparto = repartoMes(mes);
 	return {
 		mes,
+		hoy: hoy(),
 		yo: locals.usuario!.id,
 		comun: comun ? { nombre: comun.nombre, banco: comun.banco, saldo: saldoCuenta(comun.id) } : null,
 		presupuesto: datosMes(mes).presupuestoComun,
@@ -54,7 +55,9 @@ export const actions = {
 		const importe = aCentimos(String(f.get('importe') ?? ''));
 		if (!importe || importe <= 0) return fail(400, { donde: 'aportacion', error: 'Escribe el importe de la aportación.' });
 		if (!cuentaComun()) return fail(400, { donde: 'aportacion', error: 'Primero da de alta la cuenta común en Ajustes.' });
-		registrarAportacion(Number(f.get('usuarioId')), importe, locals.usuario!.id);
+		const fecha = String(f.get('fecha') ?? '');
+		if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return fail(400, { donde: 'aportacion', error: 'Pon la fecha de la aportación.' });
+		registrarAportacion(Number(f.get('usuarioId')), importe, locals.usuario!.id, fecha);
 		return { donde: 'aportacion', ok: true };
 	},
 	saldar: async ({ request, locals }) => {

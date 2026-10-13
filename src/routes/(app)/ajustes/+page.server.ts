@@ -6,7 +6,7 @@ import { crearClave } from '$lib/server/atajos';
 import { chatGrupo, crearCodigoVinculo, desvincular, telegramActivo, usuarioBot } from '$lib/server/telegram';
 import { usuarios } from '$lib/server/db/schema';
 import { listarCuentas, listarTarjetas, listarUsuarios } from '$lib/server/catalogo';
-import { aCentimos } from '$lib/formato';
+import { aCentimos, hoy } from '$lib/formato';
 
 export async function load({ locals }) {
 	const claves = db
@@ -40,7 +40,8 @@ export const actions = {
 				banco,
 				tipo,
 				titularId: titular === 'comun' ? null : Number(titular),
-				saldoInicial: aCentimos(texto(f, 'saldo')) ?? 0
+				saldoInicial: aCentimos(texto(f, 'saldo')) ?? 0,
+				fechaSaldoInicial: hoy()
 			})
 			.run();
 		return { donde: 'cuenta', ok: true };

@@ -163,11 +163,26 @@ export function actualizar(
 	const m = obtener(id, usuarioId);
 	if (!m) return false;
 	const cambios = { ...datos, actualizadoEn: Date.now() } as Partial<typeof movimientos.$inferInsert>;
-	if (datos.importe !== undefined) cambios.tipo = datos.importe > 0 ? 'ingreso' : 'gasto';
-	db.update(movimientos).set(cambios).where(eq(movimientos.id, id)).run();
-	db.insert(registro)
-		.values({ usuarioId, accion: 'editar', entidad: 'movimiento', entidadId: String(id), datos: JSON.stringify(datos) })
-		.run();
+	if (datos.importe !== undefined && m.tipo !== 'aportacion' && m.tipo !== 'liquidacion') {
+		cambios.tipo = datos.importe > 0 ? 'ingreso' : 'gasto';
+	}
+	db.transaction((tx) => {
+		tx.update(movimientos).set(cambios).where(eq(movimientos.id, id)).run();
+		// Un traspaso tiene dos lados: la fecha y el importe cambian en los dos
+		const grupo = tx.select({ g: movimientos.grupoTraspaso }).from(movimientos).where(eq(movimientos.id, id)).get()?.g;
+		if (grupo && (datos.fecha !== undefined || datos.importe !== undefined)) {
+			const otros = tx.select().from(movimientos).where(and(eq(movimientos.grupoTraspaso, grupo), sql`${movimientos.id} != ${id}`)).all();
+			for (const o of otros) {
+				const ajuste: Partial<typeof movimientos.$inferInsert> = { actualizadoEn: Date.now() };
+				if (datos.fecha !== undefined) ajuste.fecha = datos.fecha;
+				if (datos.importe !== undefined) ajuste.importe = Math.sign(o.importe) * Math.abs(datos.importe);
+				tx.update(movimientos).set(ajuste).where(eq(movimientos.id, o.id)).run();
+			}
+		}
+		tx.insert(registro)
+			.values({ usuarioId, accion: 'editar', entidad: 'movimiento', entidadId: String(id), datos: JSON.stringify(datos) })
+			.run();
+	});
 	return true;
 }
 
@@ -177,7 +192,11 @@ export const marcarRevisado = (id: number) =>
 export function borrar(id: number, usuarioId: number) {
 	const m = obtener(id, usuarioId);
 	if (!m) return false;
-	db.update(movimientos).set({ borradoEn: Date.now() }).where(eq(movimientos.id, id)).run();
+	const grupo = db.select({ g: movimientos.grupoTraspaso }).from(movimientos).where(eq(movimientos.id, id)).get()?.g;
+	db.update(movimientos)
+		.set({ borradoEn: Date.now() })
+		.where(grupo ? eq(movimientos.grupoTraspaso, grupo) : eq(movimientos.id, id))
+		.run();
 	db.insert(registro)
 		.values({ usuarioId, accion: 'borrar', entidad: 'movimiento', entidadId: String(id), datos: JSON.stringify(m) })
 		.run();

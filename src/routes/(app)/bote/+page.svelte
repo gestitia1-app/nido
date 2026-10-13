@@ -99,12 +99,19 @@
 		{#if a.hecho < a.esperado}
 			<form method="POST" action="?/aportacion" use:enhance class="registrar">
 				<input type="hidden" name="usuarioId" value={a.id} />
-				<label class="oculto" for="ap-{a.id}">Importe de la aportación de {a.nombre}</label>
-				<input id="ap-{a.id}" name="importe" inputmode="decimal" value={aTexto(a.esperado - a.hecho)} />
-				<button class="btn peque">Marcar como hecha</button>
+				<div class="campo">
+					<label for="ap-{a.id}">Importe</label>
+					<input id="ap-{a.id}" name="importe" inputmode="decimal" value={aTexto(a.esperado - a.hecho)} />
+				</div>
+				<div class="campo">
+					<label for="apf-{a.id}">Fecha real</label>
+					<input id="apf-{a.id}" name="fecha" type="date" value={data.hoy} />
+				</div>
+				<button class="btn peque">Marcar hecha</button>
 			</form>
 		{/if}
 	{/each}
+	<p class="t2 nota">Si la aportación se hizo antes de dar de alta las cuentas, pon su fecha real: así no se suma otra vez al saldo.</p>
 	{#if form?.donde === 'aportacion' && form.error}<p class="error">{form.error}</p>{/if}
 </section>
 
@@ -148,11 +155,10 @@
 	.dos { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px; }
 	.presupuesto { display: flex; align-items: flex-end; gap: 8px; }
 	.presupuesto .campo { flex: 1; }
-	.registrar { display: flex; gap: 8px; align-items: center; padding-bottom: 8px; }
-	.registrar input { flex: 1; min-width: 0; height: 40px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); font-size: 16px; }
+	.registrar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto; gap: 8px; align-items: end; padding-bottom: 8px; }
+	.registrar input { height: 40px; }
 	.ok { color: var(--pos); }
 	.persona { display: flex; flex-direction: column; padding-top: 6px; }
 	.persona .cabecera { padding: 6px 0; }
 	.persona form { margin: 0; }
-	.oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 </style>

@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, isNull, like, lte, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, gte, isNull, like, lte, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { db } from './db';
 import { cuentas, meses, movimientos, nominas, usuarios } from './db/schema';
@@ -79,13 +79,21 @@ const cuentaPersonal = (usuarioId: number) =>
 		.orderBy(cuentas.id)
 		.get();
 
+// Saldo de una cuenta: el saldo inicial es el que tenía al empezar el día de su fecha.
+// Lo apuntado con fecha anterior ya estaba dentro de ese saldo y no lo cambia.
 export function saldoCuenta(cuentaId: number) {
-	const c = db.select({ inicial: cuentas.saldoInicial }).from(cuentas).where(eq(cuentas.id, cuentaId)).get();
+	const c = db.select({ inicial: cuentas.saldoInicial, desde: cuentas.fechaSaldoInicial }).from(cuentas).where(eq(cuentas.id, cuentaId)).get();
 	const mov =
 		db
 			.select({ s: sql<number>`coalesce(sum(${movimientos.importe}), 0)` })
 			.from(movimientos)
-			.where(and(eq(movimientos.cuentaId, cuentaId), isNull(movimientos.borradoEn)))
+			.where(
+				and(
+					eq(movimientos.cuentaId, cuentaId),
+					isNull(movimientos.borradoEn),
+					c?.desde ? gte(movimientos.fecha, c.desde) : undefined
+				)
+			)
 			.get()?.s ?? 0;
 	return (c?.inicial ?? 0) + mov;
 }
@@ -159,6 +167,7 @@ export function adelantosMes(usuarioId: number, mes: string) {
 
 // Un traspaso son dos movimientos enlazados: sale de una cuenta y entra en la otra
 function traspaso(datos: {
+	fecha?: string;
 	tipo: 'aportacion' | 'liquidacion';
 	desde: number | null;
 	hacia: number | null;
@@ -168,18 +177,18 @@ function traspaso(datos: {
 	concepto: string;
 }) {
 	const grupo = randomUUID();
-	const comunes = { fecha: hoy(), tipo: datos.tipo, estado: 'revisado' as const, origen: 'manual' as const, grupoTraspaso: grupo, pagadoPor: datos.pagadoPor, creadoPor: datos.creadoPor, comercio: datos.concepto };
+	const comunes = { fecha: datos.fecha ?? hoy(), tipo: datos.tipo, estado: 'revisado' as const, origen: 'manual' as const, grupoTraspaso: grupo, pagadoPor: datos.pagadoPor, creadoPor: datos.creadoPor, comercio: datos.concepto };
 	db.transaction((tx) => {
 		if (datos.desde) tx.insert(movimientos).values({ ...comunes, cuentaId: datos.desde, importe: -datos.importe, ambito: datos.tipo === 'aportacion' ? 'privado' : 'comun' }).run();
 		if (datos.hacia) tx.insert(movimientos).values({ ...comunes, cuentaId: datos.hacia, importe: datos.importe, ambito: datos.tipo === 'aportacion' ? 'comun' : 'privado' }).run();
 	});
 }
 
-export function registrarAportacion(usuarioId: number, importe: number, creadoPor: number) {
+export function registrarAportacion(usuarioId: number, importe: number, creadoPor: number, fecha?: string) {
 	const comun = cuentaComun();
 	if (!comun) throw new Error('No hay cuenta común');
 	const u = db.select({ nombre: usuarios.nombre }).from(usuarios).where(eq(usuarios.id, usuarioId)).get();
-	traspaso({ tipo: 'aportacion', desde: cuentaPersonal(usuarioId)?.id ?? null, hacia: comun.id, importe, pagadoPor: usuarioId, creadoPor, concepto: `Aportación de ${u?.nombre ?? ''}`.trim() });
+	traspaso({ fecha, tipo: 'aportacion', desde: cuentaPersonal(usuarioId)?.id ?? null, hacia: comun.id, importe, pagadoPor: usuarioId, creadoPor, concepto: `Aportación de ${u?.nombre ?? ''}`.trim() });
 }
 
 export function saldarAdelantos(usuarioId: number, creadoPor: number) {

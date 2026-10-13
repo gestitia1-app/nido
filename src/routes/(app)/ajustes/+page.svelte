@@ -39,10 +39,10 @@
 	{#each data.cuentas as c (c.id)}
 		<div class="fila">
 			<div class="av">{c.banco[0]}</div>
-			<div class="cuerpo">
+			<a class="cuerpo" href="/ajustes/cuentas/{c.id}">
 				<div class="t1">{c.nombre}</div>
 				<div class="t2">{c.banco} · {TIPOS[c.tipo]} · {nombreDe(c.titularId)}</div>
-			</div>
+			</a>
 			<form method="POST" action="?/archivarCuenta" use:enhance>
 				<input type="hidden" name="id" value={c.id} />
 				<button class="btn2" aria-label="Quitar {c.nombre}">Quitar</button>
@@ -79,7 +79,7 @@
 				</select>
 			</div>
 			<div class="campo">
-				<label for="c-saldo">Saldo actual (opcional)</label>
+				<label for="c-saldo">Saldo de hoy (opcional)</label>
 				<input id="c-saldo" name="saldo" inputmode="decimal" placeholder="0,00" />
 			</div>
 		</div>
