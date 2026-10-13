@@ -3,6 +3,7 @@ import { leerImporte, usuarioDeClave } from '$lib/server/atajos';
 import { crearMovimiento } from '$lib/server/movimientos';
 import { normalizar } from '$lib/server/reglas';
 import { leerCuerpo, texto } from '$lib/server/respuestas';
+import { avisarGastoComun } from '$lib/server/telegram';
 import { euros, hoy, horaAhora } from '$lib/formato';
 
 // Atajo "Añadir gasto". Cuerpo JSON: { "importe": "23,50", "categoria": "Restaurantes", "ambito": "común", "concepto": "Cena" }
@@ -24,7 +25,7 @@ export async function POST({ request }) {
 	if (!cuenta) return texto('Nido: primero da de alta vuestras cuentas en Ajustes.', 400);
 
 	const concepto = String(b.concepto ?? '').trim() || null;
-	crearMovimiento({
+	const m = crearMovimiento({
 		fecha: hoy(),
 		hora: horaAhora(),
 		importe: -importe,
@@ -36,5 +37,6 @@ export async function POST({ request }) {
 		origen: 'atajo',
 		creadoPor: u.id
 	});
+	void avisarGastoComun(m.id, u.id);
 	return texto(`Apuntado: ${euros(importe)} · ${categoria.nombre} · ${ambito === 'comun' ? 'común' : 'privado'}`);
 }

@@ -1,6 +1,23 @@
-import { redirect, type Handle } from '@sveltejs/kit';
+import { redirect, type Handle, type ServerInit } from '@sveltejs/kit';
 import { dev } from '$app/environment';
 import { COOKIE_SESION, validarSesion } from '$lib/server/auth';
+import { configurarWebhook } from '$lib/server/telegram';
+import { iniciarTareas } from '$lib/server/tareas';
+
+// En local, variables de prueba opcionales en .env.local (no se sube a git)
+if (dev) {
+	try {
+		process.loadEnvFile('.env.local');
+	} catch {
+		// sin archivo, sin variables extra
+	}
+}
+
+export const init: ServerInit = async () => {
+	if (dev) return;
+	iniciarTareas();
+	await configurarWebhook();
+};
 
 const esPublica = (p: string) =>
 	p === '/entrar' ||

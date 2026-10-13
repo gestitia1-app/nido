@@ -5,6 +5,7 @@ import { bonito, buscarTarjeta, leerImporte, usuarioDeClave } from '$lib/server/
 import { cuentaPorDefecto } from '$lib/server/catalogo';
 import { crearMovimiento } from '$lib/server/movimientos';
 import { leerCuerpo, texto } from '$lib/server/respuestas';
+import { avisarGastoComun, avisarPagoPendiente } from '$lib/server/telegram';
 import { euros, horaAhora, hoy } from '$lib/formato';
 
 // Lo llama la automatización de Cartera al pagar con Apple Pay.
@@ -52,10 +53,12 @@ export async function POST({ request }) {
 	});
 
 	if (m.estado === 'revisado') {
+		void avisarGastoComun(m.id, u.id);
 		const cat = m.categoriaId
 			? db.select({ n: categorias.nombre }).from(categorias).where(eq(categorias.id, m.categoriaId)).get()?.n
 			: null;
 		return texto(`Nido: ${comercio} ${euros(importe)} · ${cat ?? 'sin categoría'} · ${m.ambito === 'comun' ? 'común' : 'privado'}`);
 	}
+	void avisarPagoPendiente(m.id, u.id);
 	return texto(`Nido: ${comercio} ${euros(importe)} pendiente de revisar.`);
 }

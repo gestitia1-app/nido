@@ -179,6 +179,48 @@
 	</form>
 </section>
 
+<section>
+	<h2>Telegram</h2>
+	{#if !data.telegram.activo}
+		<p class="vacio" style="margin-top: 6px">El bot todavía no está configurado en el servidor.</p>
+	{:else}
+		<div class="fila">
+			<div class="cuerpo">
+				<div class="t1">Tu chat con @{data.telegram.bot}</div>
+				<div class="t2">{data.telegram.conectado ? 'Conectado: te aviso de los pagos que hay que revisar' : 'Sin conectar'}</div>
+			</div>
+			{#if data.telegram.conectado}
+				<form method="POST" action="?/telegramSalir" use:enhance><button class="btn2">Desconectar</button></form>
+			{:else}
+				<form method="POST" action="?/telegramYo" use:enhance><button class="btn peque">Conectar</button></form>
+			{/if}
+		</div>
+		<div class="fila">
+			<div class="cuerpo">
+				<div class="t1">Grupo «Casa»</div>
+				<div class="t2">{data.telegram.grupo ? 'Conectado: recibe los avisos comunes' : 'Sin conectar'}</div>
+			</div>
+			<form method="POST" action="?/telegramGrupo" use:enhance><button class="btn2">{data.telegram.grupo ? 'Cambiar' : 'Conectar'}</button></form>
+		</div>
+		{#if form?.donde === 'telegram' && form.enlace}
+			<div class="caja nueva-clave" role="status">
+				<strong>Abre este enlace en el móvil y pulsa «Iniciar»</strong>
+				<a class="btn peque" href={form.enlace} target="_blank" rel="noopener">Abrir Telegram</a>
+				<span class="t2">Caduca en 30 minutos.</span>
+			</div>
+		{/if}
+		{#if form?.donde === 'telegram' && form.codigoGrupo}
+			<div class="caja nueva-clave" role="status">
+				<strong>Añade @{data.telegram.bot} al grupo «Casa» y escribe allí:</strong>
+				<code>/grupo {form.codigoGrupo}</code>
+				<button type="button" class="btn peque" onclick={() => copiar(`/grupo ${form.codigoGrupo}`)}>{copiada ? 'Copiado' : 'Copiar'}</button>
+				<span class="t2">Caduca en 30 minutos.</span>
+			</div>
+		{/if}
+		{#if form?.donde === 'telegram' && form.error}<p class="error">{form.error}</p>{/if}
+	{/if}
+</section>
+
 <style>
 	.nueva-clave { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
 	.nueva-clave code { font-size: 13px; word-break: break-all; padding: 10px 12px; background: var(--bg); border-radius: 10px; user-select: all; }

@@ -3,17 +3,23 @@ import { and, desc, eq, isNull } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { clavesApi, cuentas, tarjetas } from '$lib/server/db/schema';
 import { crearClave } from '$lib/server/atajos';
+import { chatGrupo, crearCodigoVinculo, desvincular, telegramActivo, usuarioBot } from '$lib/server/telegram';
+import { usuarios } from '$lib/server/db/schema';
 import { listarCuentas, listarTarjetas, listarUsuarios } from '$lib/server/catalogo';
 import { aCentimos } from '$lib/formato';
 
-export function load({ locals }) {
+export async function load({ locals }) {
 	const claves = db
 		.select({ id: clavesApi.id, nombre: clavesApi.nombre, usadoEn: clavesApi.usadoEn })
 		.from(clavesApi)
 		.where(and(eq(clavesApi.usuarioId, locals.usuario!.id), isNull(clavesApi.anuladoEn)))
 		.orderBy(desc(clavesApi.id))
 		.all();
-	return { cuentas: listarCuentas(), tarjetas: listarTarjetas(), usuarios: listarUsuarios(), claves };
+	const miChat = db.select({ c: usuarios.telegramChatId }).from(usuarios).where(eq(usuarios.id, locals.usuario!.id)).get()?.c;
+	const telegram = telegramActivo()
+		? { activo: true, bot: await usuarioBot(), conectado: !!miChat, grupo: !!chatGrupo() }
+		: { activo: false, bot: null, conectado: false, grupo: false };
+	return { cuentas: listarCuentas(), tarjetas: listarTarjetas(), usuarios: listarUsuarios(), claves, telegram };
 }
 
 const TIPOS = ['corriente', 'ahorro', 'inversion', 'efectivo', 'prestamo'] as const;
@@ -65,6 +71,19 @@ export const actions = {
 			.set({ anuladoEn: Date.now() })
 			.where(and(eq(clavesApi.id, id), eq(clavesApi.usuarioId, locals.usuario!.id)))
 			.run();
+	},
+	telegramYo: async ({ locals }) => {
+		const bot = await usuarioBot();
+		if (!bot) return fail(400, { donde: 'telegram', error: 'El bot de Telegram no está configurado todavía.' });
+		return { donde: 'telegram', enlace: `https://t.me/${bot}?start=${crearCodigoVinculo('usuario', locals.usuario!.id)}` };
+	},
+	telegramGrupo: async ({ locals }) => {
+		if (!telegramActivo()) return fail(400, { donde: 'telegram', error: 'El bot de Telegram no está configurado todavía.' });
+		return { donde: 'telegram', codigoGrupo: crearCodigoVinculo('grupo', locals.usuario!.id) };
+	},
+	telegramSalir: async ({ locals }) => {
+		desvincular(locals.usuario!.id);
+		return { donde: 'telegram', ok: true };
 	},
 	borrarTarjeta: async ({ request }) => {
 		const id = Number((await request.formData()).get('id'));

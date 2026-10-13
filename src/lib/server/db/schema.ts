@@ -208,3 +208,9 @@ export const registro = sqliteTable('registro', {
 	datos: text('datos'),
 	en: integer('en').notNull().default(ahora)
 });
+
+// Ajustes sueltos clave-valor (chat del grupo de Telegram, códigos de vinculación, último aviso enviado…)
+export const ajustes = sqliteTable('ajustes', {
+	clave: text('clave').primaryKey(),
+	valor: text('valor').notNull()
+});

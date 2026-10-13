@@ -2,6 +2,7 @@ import { fail } from '@sveltejs/kit';
 import { arbolCategorias } from '$lib/server/catalogo';
 import { listarMes, listarPendientes, revisar } from '$lib/server/movimientos';
 import { hoy, mesDe } from '$lib/formato';
+import { avisarGastoComun } from '$lib/server/telegram';
 
 export function load({ locals, url }) {
 	const usuario = locals.usuario!;
@@ -23,6 +24,7 @@ export const actions = {
 		if (!categoriaId) return fail(400, { id, error: 'Elige una categoría.' });
 		const ok = revisar(id, locals.usuario!.id, { ambito, categoriaId, recordar: f.get('recordar') === 'on' });
 		if (!ok) return fail(404, { id, error: 'Este movimiento ya no existe.' });
+		void avisarGastoComun(id, locals.usuario!.id);
 		return { revisado: id };
 	}
 };

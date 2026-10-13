@@ -2,6 +2,7 @@ import { fail, redirect } from '@sveltejs/kit';
 import { arbolCategorias, cuentaPorDefecto, listarCuentas } from '$lib/server/catalogo';
 import { crearMovimiento } from '$lib/server/movimientos';
 import { hoy } from '$lib/formato';
+import { avisarGastoComun } from '$lib/server/telegram';
 
 export function load({ locals }) {
 	const u = locals.usuario!;
@@ -27,7 +28,7 @@ export const actions = {
 		if (!cuentaId) return fail(400, { error: 'Primero da de alta una cuenta en Ajustes.' });
 		if (!categoriaId) return fail(400, { error: 'Elige una categoría.' });
 		if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return fail(400, { error: 'La fecha no es válida.' });
-		crearMovimiento({
+		const m = crearMovimiento({
 			fecha,
 			importe: ingreso ? centimos : -centimos,
 			cuentaId,
@@ -38,6 +39,7 @@ export const actions = {
 			origen: 'manual',
 			creadoPor: u.id
 		});
+		void avisarGastoComun(m.id, u.id);
 		redirect(303, '/movimientos');
 	}
 };
