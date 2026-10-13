@@ -11,6 +11,7 @@ export const gastoComunMes = (mes: string) =>
 			and(
 				isNull(movimientos.borradoEn),
 				eq(movimientos.ambito, 'comun'),
+				eq(movimientos.tipo, 'gasto'),
 				eq(movimientos.estado, 'revisado'),
 				lt(movimientos.importe, 0),
 				like(movimientos.fecha, `${mes}-%`)

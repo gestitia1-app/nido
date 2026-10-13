@@ -1,0 +1,158 @@
+<script lang="ts">
+	import { enhance } from '$app/forms';
+	import { diaCorto, euros, nombreMes } from '$lib/formato';
+
+	let { data, form } = $props();
+
+	const pct = (fraccion: number) => `${(fraccion * 100).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
+	const aTexto = (c: number) => (c / 100).toFixed(2).replace('.', ',');
+	// svelte-ignore state_referenced_locally
+	let editarNominas = $state(!data.reparto.completo);
+</script>
+
+<svelte:head><title>Bote · Nido</title></svelte:head>
+
+<header>
+	<div class="etiqueta">Bote{data.comun ? ` · ${data.comun.nombre} de ${data.comun.banco}` : ''}</div>
+	<div class="cifra" style="margin-top: 6px">{data.comun ? euros(data.comun.saldo) : '—'}</div>
+	<div class="t2">{data.comun ? 'Saldo según lo apuntado en Nido' : 'Da de alta la cuenta común en Ajustes'}</div>
+</header>
+
+<section class="bloque">
+	<div class="cabecera">
+		<h2>Reparto de {nombreMes(data.mes)}</h2>
+		<button type="button" class="enlace" onclick={() => (editarNominas = !editarNominas)}>{editarNominas ? 'Cerrar' : 'Nóminas'}</button>
+	</div>
+	{#if data.reparto.partes.length}
+		<div class="barra" role="img" aria-label={data.reparto.partes.map((p) => `${p.nombre} ${pct(p.fraccion)}`).join(', ')}>
+			{#each data.reparto.partes as p, i (p.id)}
+				<div style="width: {p.fraccion * 100}%" class:segunda={i > 0}></div>
+			{/each}
+		</div>
+		<div class="leyenda">
+			{#each data.reparto.partes as p (p.id)}<span class="num">{p.nombre} · {pct(p.fraccion)}</span>{/each}
+		</div>
+		{#if data.reparto.completo}
+			<p class="t2 nota">
+				Según las nóminas netas: {data.reparto.partes.map((p) => `${p.nombre} ${euros(p.neto ?? 0)} × ${p.pagas}`).join(', ')}.
+				Se congela al cerrar el mes.
+			</p>
+		{:else}
+			<p class="aviso">Faltan nóminas: de momento se reparte a partes iguales.</p>
+		{/if}
+	{/if}
+
+	{#if editarNominas}
+		<form method="POST" action="?/nominas" use:enhance class="marco">
+			{#each data.reparto.partes as p (p.id)}
+				<input type="hidden" name="usuarioId" value={p.id} />
+				<div class="dos">
+					<div class="campo">
+						<label for="neto-{p.id}">Neto mensual de {p.nombre}</label>
+						<input id="neto-{p.id}" name="neto-{p.id}" inputmode="decimal" value={p.neto ? aTexto(p.neto) : ''} placeholder="2.100,00" required />
+					</div>
+					<div class="campo">
+						<label for="pagas-{p.id}">Pagas</label>
+						<select id="pagas-{p.id}" name="pagas-{p.id}" value={String(p.pagas ?? 12)}>
+							<option value="12">12</option>
+							<option value="14">14</option>
+						</select>
+					</div>
+				</div>
+			{/each}
+			<p class="t2">Cuenta desde este mes. Los meses ya cerrados no cambian.</p>
+			{#if form?.donde === 'nominas' && form.error}<p class="error">{form.error}</p>{/if}
+			<button class="btn">Guardar nóminas</button>
+		</form>
+	{/if}
+</section>
+
+<section class="bloque">
+	<div class="cabecera">
+		<h2>Aportaciones</h2>
+		<span class="t2 num">Presupuesto común {euros(data.presupuesto)}</span>
+	</div>
+	<form method="POST" action="?/presupuesto" use:enhance class="presupuesto">
+		<div class="campo">
+			<label for="presupuesto">Presupuesto común de {nombreMes(data.mes)}</label>
+			<input id="presupuesto" name="presupuesto" inputmode="decimal" value={aTexto(data.presupuesto)} />
+		</div>
+		<button class="btn2">Guardar</button>
+	</form>
+	{#if form?.donde === 'presupuesto' && form.error}<p class="error">{form.error}</p>{/if}
+
+	{#each data.aportaciones as a (a.id)}
+		<div class="fila">
+			<div class="av">{a.nombre[0]}</div>
+			<div class="cuerpo">
+				<div class="t1">{a.id === data.yo ? 'Tú' : a.nombre}</div>
+				{#if a.hecho >= a.esperado && a.esperado > 0}
+					<div class="t2 ok">Hecha · {euros(a.hecho)}</div>
+				{:else if a.hecho > 0}
+					<div class="t2">Lleva {euros(a.hecho)} de {euros(a.esperado)}</div>
+				{:else}
+					<div class="t2">Pendiente</div>
+				{/if}
+			</div>
+			<div class="imp">{euros(a.esperado)}</div>
+		</div>
+		{#if a.hecho < a.esperado}
+			<form method="POST" action="?/aportacion" use:enhance class="registrar">
+				<input type="hidden" name="usuarioId" value={a.id} />
+				<label class="oculto" for="ap-{a.id}">Importe de la aportación de {a.nombre}</label>
+				<input id="ap-{a.id}" name="importe" inputmode="decimal" value={aTexto(a.esperado - a.hecho)} />
+				<button class="btn peque">Marcar como hecha</button>
+			</form>
+		{/if}
+	{/each}
+	{#if form?.donde === 'aportacion' && form.error}<p class="error">{form.error}</p>{/if}
+</section>
+
+<section class="bloque">
+	<h2>Adelantos</h2>
+	<p class="t2 nota">Gastos comunes pagados con dinero de cada uno. El bote os los devuelve.</p>
+	{#each data.adelantos as p (p.id)}
+		<div class="persona">
+			<div class="cabecera">
+				{#if p.deuda > 0}
+					<strong>{p.id === data.yo ? 'A ti' : `A ${p.nombre}`} el bote le debe <span class="num">{euros(p.deuda)}</span></strong>
+				{:else}
+					<strong>{p.id === data.yo ? 'A ti' : `A ${p.nombre}`} el bote no le debe nada</strong>
+				{/if}
+				{#if p.deuda > 0}
+					<form method="POST" action="?/saldar" use:enhance>
+						<input type="hidden" name="usuarioId" value={p.id} />
+						<button class="btn2">Ya está devuelto</button>
+					</form>
+				{/if}
+			</div>
+			{#each p.lista as m (m.id)}
+				<a class="fila" href="/movimientos/{m.id}">
+					<div class="cuerpo"><div class="t1">{m.comercio ?? 'Gasto común'}</div><div class="t2">{diaCorto(m.fecha)} · {m.cuenta}</div></div>
+					<div class="imp">{euros(-m.importe)}</div>
+				</a>
+			{/each}
+		</div>
+	{/each}
+	{#if form?.donde === 'saldar' && form.error}<p class="error">{form.error}</p>{/if}
+</section>
+
+<style>
+	.bloque { display: flex; flex-direction: column; gap: 10px; }
+	.enlace { border: 0; background: none; font-size: 14px; font-weight: 500; color: var(--muted); cursor: pointer; padding: 0; }
+	.barra { display: flex; height: 10px; border-radius: 5px; overflow: hidden; gap: 3px; }
+	.barra div { background: var(--ink); }
+	.barra .segunda { background: var(--muted); opacity: 0.55; }
+	.leyenda { display: flex; justify-content: space-between; font-size: 15px; font-weight: 500; }
+	.nota { line-height: 1.45; margin: 0; }
+	.dos { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px; }
+	.presupuesto { display: flex; align-items: flex-end; gap: 8px; }
+	.presupuesto .campo { flex: 1; }
+	.registrar { display: flex; gap: 8px; align-items: center; padding-bottom: 8px; }
+	.registrar input { flex: 1; min-width: 0; height: 40px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); font-size: 16px; }
+	.ok { color: var(--pos); }
+	.persona { display: flex; flex-direction: column; padding-top: 6px; }
+	.persona .cabecera { padding: 6px 0; }
+	.persona form { margin: 0; }
+	.oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
