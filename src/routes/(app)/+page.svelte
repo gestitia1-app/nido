@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { euros, nombreMes } from '$lib/formato';
+	import { diaCorto, euros, nombreMes } from '$lib/formato';
 
 	let { data } = $props();
 </script>
@@ -39,7 +39,21 @@
 	</a>
 {/if}
 
+{#if data.proximos.length}
+	<section>
+		<div class="cabecera"><h2>Próximos cargos</h2><a href="/hogar">Ver todo</a></div>
+		{#each data.proximos as f (f.id)}
+			<div class="fila">
+				<div class="av">{f.nombre[0]}</div>
+				<div class="cuerpo"><div class="t1">{f.nombre}</div><div class="t2">{f.cuenta ?? ''} · {diaCorto(f.proximo)}</div></div>
+				<div class="imp">{f.media ? '≈ ' : ''}{euros(Math.abs(f.importe))}</div>
+			</div>
+		{/each}
+	</section>
+{/if}
+
 <style>
+	section { display: flex; flex-direction: column; }
 	.arriba { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
 	.botones { display: flex; gap: 8px; }
 	.redondo { width: 44px; height: 44px; border-radius: 22px; background: var(--ink); color: var(--bg); display: flex; align-items: center; justify-content: center; }

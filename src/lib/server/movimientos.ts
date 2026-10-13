@@ -2,6 +2,7 @@ import { and, desc, eq, isNull, like, or, sql } from 'drizzle-orm';
 import { db } from './db';
 import { categorias, cuentas, movimientos, registro, tarjetas, usuarios } from './db/schema';
 import { buscarRegla, recordarRegla } from './reglas';
+import { emparejarFijo } from './fijos';
 import type { Ambito } from './catalogo';
 
 type Origen = (typeof movimientos.$inferInsert)['origen'];
@@ -50,7 +51,7 @@ export function crearMovimiento(m: NuevoMovimiento) {
 	const automatico = m.origen === 'applepay' || m.origen === 'extracto' || m.origen === 'fijo';
 	const estado = completo && (!automatico || porRegla) ? 'revisado' : 'pendiente';
 
-	return db
+	const fila = db
 		.insert(movimientos)
 		.values({
 			fecha: m.fecha,
@@ -72,6 +73,18 @@ export function crearMovimiento(m: NuevoMovimiento) {
 		})
 		.returning()
 		.get();
+
+	// Si es el cargo de un gasto fijo, toma su categoría y ámbito y queda revisado
+	const fijo = emparejarFijo(fila);
+	if (!fijo) return fila;
+	const cambios = {
+		fijoId: fijo.id,
+		categoriaId: fila.categoriaId ?? fijo.categoriaId,
+		ambito: cuenta.titularId === null ? ('comun' as const) : fila.categoriaId ? fila.ambito : fijo.ambito,
+		estado: 'revisado' as const
+	};
+	db.update(movimientos).set(cambios).where(eq(movimientos.id, fila.id)).run();
+	return { ...fila, ...cambios };
 }
 
 const columnas = {

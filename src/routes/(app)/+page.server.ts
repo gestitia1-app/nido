@@ -3,6 +3,7 @@ import { db } from '$lib/server/db';
 import { cuentas } from '$lib/server/db/schema';
 import { gastoComunMes } from '$lib/server/resumen';
 import { listarPendientes } from '$lib/server/movimientos';
+import { proximosCargos } from '$lib/server/fijos';
 import { hoy, mesDe } from '$lib/formato';
 
 export function load({ locals }) {
@@ -17,6 +18,10 @@ export function load({ locals }) {
 		gastoComun,
 		nCuentas,
 		pendientes: pendientes.length,
+		proximos: proximosCargos(hoy(), 30)
+			.filter((f) => f.ambito === 'comun')
+			.slice(0, 3)
+			.map((f) => ({ id: f.id, nombre: f.nombre, proximo: f.proximo, importe: f.importe, media: f.modoImporte === 'media', cuenta: f.cuenta })),
 		pendientesNombres: [...new Set(pendientes.map((p) => p.comercio).filter(Boolean))].slice(0, 3)
 	};
 }
