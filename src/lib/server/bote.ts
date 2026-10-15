@@ -16,12 +16,15 @@ export function nominaVigente(usuarioId: number, mes: string) {
 }
 
 export function guardarNomina(usuarioId: number, neto: number, pagas: number, mes: string) {
+	const actual = nominaVigente(usuarioId, mes);
+	if (actual && actual.neto === neto && actual.pagas === pagas) return;
 	db.insert(nominas).values({ usuarioId, neto, pagas, desde: `${mes}-01` }).run();
 }
 
-export type Parte = { id: number; nombre: string; neto: number | null; pagas: number | null; anual: number; fraccion: number };
+export type Parte = { id: number; nombre: string; neto: number | null; pagas: number | null; fraccion: number };
 
-// Parte de cada uno (0 a 1) según neto mensual × pagas. Un mes cerrado usa el reparto que se congeló al cerrarlo.
+// Parte de cada uno (0 a 1) según su nómina neta mensual; las pagas extra no cuentan.
+// Un mes cerrado usa el reparto que se congeló al cerrarlo.
 export function repartoMes(mes: string): { partes: Parte[]; completo: boolean; congelado: boolean } {
 	const personas = listarUsuarios();
 	const fila = db.select().from(meses).where(eq(meses.mes, mes)).get();
@@ -29,14 +32,14 @@ export function repartoMes(mes: string): { partes: Parte[]; completo: boolean; c
 
 	const partes: Parte[] = personas.map((p) => {
 		const n = nominaVigente(p.id, mes);
-		return { id: p.id, nombre: p.nombre, neto: n?.neto ?? null, pagas: n?.pagas ?? null, anual: n ? n.neto * n.pagas : 0, fraccion: 0 };
+		return { id: p.id, nombre: p.nombre, neto: n?.neto ?? null, pagas: n?.pagas ?? null, fraccion: 0 };
 	});
-	const completo = partes.length > 0 && partes.every((p) => p.anual > 0);
-	const total = partes.reduce((s, p) => s + p.anual, 0);
+	const completo = partes.length > 0 && partes.every((p) => (p.neto ?? 0) > 0);
+	const total = partes.reduce((s, p) => s + (p.neto ?? 0), 0);
 
 	for (const p of partes) {
 		if (congelado) p.fraccion = congelado[p.id] ?? 0;
-		else if (completo) p.fraccion = p.anual / total;
+		else if (completo) p.fraccion = (p.neto ?? 0) / total;
 		else p.fraccion = 1 / partes.length; // sin todas las nóminas, a partes iguales
 	}
 	return { partes, completo, congelado: !!congelado };

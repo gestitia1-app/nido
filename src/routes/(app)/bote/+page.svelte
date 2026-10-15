@@ -4,7 +4,7 @@
 
 	let { data, form } = $props();
 
-	const pct = (fraccion: number) => `${(fraccion * 100).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
+	const pct = (fraccion: number) => `${(fraccion * 100).toLocaleString('es-ES', { maximumFractionDigits: 2 })} %`;
 	const aTexto = (c: number) => (c / 100).toFixed(2).replace('.', ',');
 	// svelte-ignore state_referenced_locally
 	let editarNominas = $state(!data.reparto.completo);
@@ -34,8 +34,8 @@
 		</div>
 		{#if data.reparto.completo}
 			<p class="t2 nota">
-				Según las nóminas netas: {data.reparto.partes.map((p) => `${p.nombre} ${euros(p.neto ?? 0)} × ${p.pagas}`).join(', ')}.
-				Se congela al cerrar el mes.
+				Según la nómina neta mensual: {data.reparto.partes.map((p) => `${p.nombre} ${euros(p.neto ?? 0)}`).join(', ')}.
+				Las pagas extra no cambian el reparto. Se congela al cerrar el mes.
 			</p>
 		{:else}
 			<p class="aviso">Faltan nóminas: de momento se reparte a partes iguales.</p>
@@ -52,7 +52,7 @@
 						<input id="neto-{p.id}" name="neto-{p.id}" inputmode="decimal" value={p.neto ? aTexto(p.neto) : ''} placeholder="2.100,00" required />
 					</div>
 					<div class="campo">
-						<label for="pagas-{p.id}">Pagas</label>
+						<label for="pagas-{p.id}">Pagas al año</label>
 						<select id="pagas-{p.id}" name="pagas-{p.id}" value={String(p.pagas ?? 12)}>
 							<option value="12">12</option>
 							<option value="14">14</option>

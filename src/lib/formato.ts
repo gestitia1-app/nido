@@ -11,13 +11,25 @@ export const euros = (centimos: number) => `${nf.format(centimos / 100)} €`;
 export const importeVisible = (centimos: number) =>
 	centimos > 0 ? `+${euros(centimos)}` : euros(Math.abs(centimos));
 
-// "23,5" / "23.50" / "1.234,56" → céntimos
+// Importe escrito a mano → céntimos. Entiende "23,5", "23.50", "1.234,56", "2.350" (miles), "-12,30"
 export function aCentimos(texto: string): number | null {
-	const limpio = texto.replace(/[€\s]/g, '');
-	if (!limpio) return null;
-	const normal = limpio.includes(',') ? limpio.replace(/\./g, '').replace(',', '.') : limpio;
-	const n = Number(normal);
-	return Number.isFinite(n) ? Math.round(n * 100) : null;
+	let t = texto.replace(/[€\s]/g, '');
+	const negativo = t.startsWith('-');
+	t = t.replace(/[^\d.,]/g, '');
+	if (!t) return null;
+	const coma = t.lastIndexOf(',');
+	const punto = t.lastIndexOf('.');
+	if (coma >= 0 && punto >= 0) {
+		// Con los dos, el que va al final es el decimal
+		t = coma > punto ? t.replace(/\./g, '').replace(',', '.') : t.replace(/,/g, '');
+	} else if (coma >= 0 || punto >= 0) {
+		const sep = coma >= 0 ? ',' : '.';
+		const partes = t.split(sep);
+		// Un solo separador con 3 cifras detrás ("2.350") o varios ("1.234.567") son miles
+		t = partes.length === 2 && partes[1].length !== 3 ? partes.join('.') : partes.join('');
+	}
+	const n = Number(t);
+	return Number.isFinite(n) ? Math.round(n * 100) * (negativo ? -1 : 1) : null;
 }
 
 const fmtDia = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madrid' });
