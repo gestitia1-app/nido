@@ -15,6 +15,13 @@
       "when": 1791889652286,
       "tag": "0001_ajustes",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1792095277250,
+      "tag": "0002_presupuestos",
+      "breakpoints": true
     }
   ]
 }

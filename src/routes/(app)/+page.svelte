@@ -52,8 +52,35 @@
 	</section>
 {/if}
 
+<section class="presupuestos">
+	<div class="cabecera"><h2>Presupuestos</h2><a href="/presupuestos">Ajustar</a></div>
+	{#each data.presupuestos as p (p.id)}
+		<div class="presupuesto">
+			<div class="cabecera">
+				<span class="nombre">{p.nombre}</span>
+				<span class="num cifra-p" class:alto={p.fraccion !== null && p.fraccion >= 0.8}>
+					{euros(p.gastado)}{p.tope ? ` de ${euros(p.tope)}` : ''}{p.fraccion !== null && p.fraccion >= 0.8 ? ` · ${Math.round(p.fraccion * 100)} %` : ''}
+				</span>
+			</div>
+			{#if p.tope}
+				<div class="pista"><div class="relleno" class:alto={(p.fraccion ?? 0) >= 0.8} style="width: {Math.min((p.fraccion ?? 0) * 100, 100)}%"></div></div>
+			{/if}
+		</div>
+	{:else}
+		<p class="vacio">Elegid qué categorías queréis vigilar en <a href="/presupuestos" style="text-decoration: underline">Presupuestos</a>.</p>
+	{/each}
+</section>
+
 <style>
 	section { display: flex; flex-direction: column; }
+	.presupuestos { gap: 4px; }
+	.presupuesto { display: flex; flex-direction: column; gap: 8px; padding: 10px 0; }
+	.nombre { font-size: 15px; font-weight: 500; color: var(--ink); }
+	.cifra-p { font-size: 14px; color: var(--muted); }
+	.cifra-p.alto { color: var(--warn); font-weight: 600; }
+	.pista { height: 6px; border-radius: 3px; background: var(--line); }
+	.relleno { height: 6px; border-radius: 3px; background: var(--ink); }
+	.relleno.alto { background: var(--warn); }
 	.arriba { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
 	.botones { display: flex; gap: 8px; }
 	.redondo { width: 44px; height: 44px; border-radius: 22px; background: var(--ink); color: var(--bg); display: flex; align-items: center; justify-content: center; }

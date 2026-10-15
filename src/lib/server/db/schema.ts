@@ -214,3 +214,15 @@ export const ajustes = sqliteTable('ajustes', {
 	clave: text('clave').primaryKey(),
 	valor: text('valor').notNull()
 });
+
+// Presupuesto mensual por categoría de gasto común. Sin tope (null) solo se enseña lo gastado.
+export const presupuestos = sqliteTable('presupuestos', {
+	id: integer('id').primaryKey({ autoIncrement: true }),
+	categoriaId: integer('categoria_id')
+		.notNull()
+		.unique()
+		.references(() => categorias.id),
+	tope: integer('tope'),
+	orden: integer('orden').notNull().default(0),
+	creadoEn: integer('creado_en').notNull().default(ahora)
+});

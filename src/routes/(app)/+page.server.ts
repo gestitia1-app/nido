@@ -4,6 +4,7 @@ import { cuentas } from '$lib/server/db/schema';
 import { gastoComunMes } from '$lib/server/resumen';
 import { listarPendientes } from '$lib/server/movimientos';
 import { proximosCargos } from '$lib/server/fijos';
+import { listarPresupuestos } from '$lib/server/presupuestos';
 import { hoy, mesDe } from '$lib/formato';
 
 export function load({ locals }) {
@@ -18,6 +19,7 @@ export function load({ locals }) {
 		gastoComun,
 		nCuentas,
 		pendientes: pendientes.length,
+		presupuestos: listarPresupuestos(mes),
 		proximos: proximosCargos(hoy(), 30)
 			.filter((f) => f.ambito === 'comun')
 			.slice(0, 3)

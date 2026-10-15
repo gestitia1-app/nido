@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { db } from './db';
-import { usuarios } from './db/schema';
+import { categorias, usuarios } from './db/schema';
 import { borrarAjuste, guardarAjuste, leerAjuste } from './ajustes';
 import { tokenAleatorio } from './auth';
 import { arbolCategorias, cuentaPorDefecto } from './catalogo';
@@ -10,6 +10,7 @@ import { crearMovimiento, listarPendientes, obtener, revisar } from './movimient
 import { leerImporte } from './atajos';
 import { normalizar } from './reglas';
 import { gastoComunMes } from './resumen';
+import { gastadoEnCategoria, presupuestosDeCategoria } from './presupuestos';
 import { euros, horaAhora, hoy, mesDe, nombreMes } from '$lib/formato';
 
 // Gastos comunes a partir de este importe se avisan al grupo
@@ -120,11 +121,35 @@ export async function avisarPagoPendiente(movId: number, usuarioId: number) {
 export async function avisarGastoComun(movId: number, usuarioId: number) {
 	const grupo = chatGrupo();
 	const m = obtener(movId, usuarioId);
-	if (!grupo || !m || m.ambito !== 'comun' || -m.importe < UMBRAL_GASTO_GRANDE) return;
+	if (!grupo || !m || m.ambito !== 'comun' || m.importe >= 0) return;
+	await comprobarPresupuestos(grupo, m.categoriaId, m.fecha.slice(0, 7));
+	if (-m.importe < UMBRAL_GASTO_GRANDE) return;
 	await enviar(
 		grupo,
 		`<b>${h(m.pagador ?? 'Alguien')}</b> ha apuntado ${euros(-m.importe)} en ${h(m.categoria ?? 'sin categoría')}${m.comercio ? ` (${h(m.comercio)})` : ''}.`
 	);
+}
+
+// Aviso al grupo al llegar al 80 % y al 100 % del tope de una categoría, una vez por mes y umbral
+async function comprobarPresupuestos(grupo: string, categoriaId: number | null, mes: string) {
+	if (!categoriaId) return;
+	for (const p of presupuestosDeCategoria(categoriaId)) {
+		if (!p.tope) continue;
+		const gastado = gastadoEnCategoria(p.categoriaId, mes);
+		const umbral = gastado >= p.tope ? 100 : gastado >= p.tope * 0.8 ? 80 : 0;
+		if (!umbral) continue;
+		const clave = `tg_presupuesto_${p.categoriaId}_${mes}_${umbral}`;
+		if (leerAjuste(clave)) continue;
+		guardarAjuste(clave, '1');
+		const nombre = db.select({ n: categorias.nombre }).from(categorias).where(eq(categorias.id, p.categoriaId)).get()?.n ?? '';
+		const pct = Math.round((gastado / p.tope) * 100);
+		await enviar(
+			grupo,
+			umbral === 100
+				? `<b>${h(nombre)}</b>: ${euros(gastado)} de ${euros(p.tope)}. Ya habéis llegado al tope de este mes (${pct} %).`
+				: `<b>${h(nombre)}</b>: ${euros(gastado)} de ${euros(p.tope)} (${pct} %). Os queda ${euros(p.tope - gastado)} este mes.`
+		);
+	}
 }
 
 // Cada mañana: cargos fijos comunes que se cobran pasado mañana
