@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { db } from './db';
 import { cuentas, meses, movimientos, nominas, usuarios } from './db/schema';
 import { listarUsuarios } from './catalogo';
+import { guardarAjuste, leerAjuste } from './ajustes';
 import { hoy } from '$lib/formato';
 
 // Nómina vigente de una persona en un mes: la última dada de alta hasta ese mes
@@ -21,28 +22,43 @@ export function guardarNomina(usuarioId: number, neto: number, pagas: number, me
 	db.insert(nominas).values({ usuarioId, neto, pagas, desde: `${mes}-01` }).run();
 }
 
-export type Parte = { id: number; nombre: string; neto: number | null; pagas: number | null; fraccion: number };
+// Dos formas de repartir: cada uno pone una cantidad fija acordada, o en proporción a su nómina neta mensual
+export type ModoReparto = 'fijo' | 'nomina';
+export const modoReparto = (): ModoReparto => (leerAjuste('reparto_modo') === 'nomina' ? 'nomina' : 'fijo');
+export const cantidadesFijas = (): Record<string, number> => JSON.parse(leerAjuste('reparto_fijo') ?? '{}');
+export const guardarModoReparto = (modo: ModoReparto) => guardarAjuste('reparto_modo', modo);
 
-// Parte de cada uno (0 a 1) según su nómina neta mensual; las pagas extra no cuentan.
-// Un mes cerrado usa el reparto que se congeló al cerrarlo.
-export function repartoMes(mes: string): { partes: Parte[]; completo: boolean; congelado: boolean } {
+// Con cantidad fija, el presupuesto común del mes en curso es la suma de lo que pone cada uno
+export function guardarCantidadesFijas(cantidades: Record<number, number>, mes: string) {
+	guardarAjuste('reparto_fijo', JSON.stringify(cantidades));
+	guardarAjuste('reparto_modo', 'fijo');
+	guardarPresupuesto(mes, Object.values(cantidades).reduce((a, b) => a + b, 0));
+}
+
+export type Parte = { id: number; nombre: string; neto: number | null; pagas: number | null; fija: number | null; fraccion: number };
+
+// Parte de cada uno (0 a 1). Un mes cerrado usa el reparto que se congeló al cerrarlo.
+export function repartoMes(mes: string): { partes: Parte[]; completo: boolean; congelado: boolean; modo: ModoReparto } {
 	const personas = listarUsuarios();
+	const modo = modoReparto();
+	const fijas = cantidadesFijas();
 	const fila = db.select().from(meses).where(eq(meses.mes, mes)).get();
 	const congelado = fila?.estado === 'cerrado' && fila.reparto ? (JSON.parse(fila.reparto) as Record<string, number>) : null;
 
 	const partes: Parte[] = personas.map((p) => {
 		const n = nominaVigente(p.id, mes);
-		return { id: p.id, nombre: p.nombre, neto: n?.neto ?? null, pagas: n?.pagas ?? null, fraccion: 0 };
+		return { id: p.id, nombre: p.nombre, neto: n?.neto ?? null, pagas: n?.pagas ?? null, fija: fijas[p.id] ?? null, fraccion: 0 };
 	});
-	const completo = partes.length > 0 && partes.every((p) => (p.neto ?? 0) > 0);
-	const total = partes.reduce((s, p) => s + (p.neto ?? 0), 0);
+	const base = (p: Parte) => (modo === 'fijo' ? (p.fija ?? 0) : (p.neto ?? 0));
+	const completo = partes.length > 0 && partes.every((p) => base(p) > 0);
+	const total = partes.reduce((s, p) => s + base(p), 0);
 
 	for (const p of partes) {
 		if (congelado) p.fraccion = congelado[p.id] ?? 0;
-		else if (completo) p.fraccion = (p.neto ?? 0) / total;
-		else p.fraccion = 1 / partes.length; // sin todas las nóminas, a partes iguales
+		else if (completo) p.fraccion = base(p) / total;
+		else p.fraccion = 1 / partes.length; // mientras falten datos, a partes iguales
 	}
-	return { partes, completo, congelado: !!congelado };
+	return { partes, completo, congelado: !!congelado, modo };
 }
 
 // Reparte un importe según las fracciones; el redondeo se lo queda el último para que la suma cuadre
@@ -105,8 +121,9 @@ export function saldoCuenta(cuentaId: number) {
 export function aportacionesMes(mes: string) {
 	const comun = cuentaComun();
 	const presupuesto = datosMes(mes).presupuestoComun;
-	const { partes } = repartoMes(mes);
-	const esperados = repartir(presupuesto, partes);
+	const { partes, completo, congelado, modo } = repartoMes(mes);
+	// Con cantidad fija, cada uno aporta exactamente lo acordado
+	const esperados = modo === 'fijo' && completo && !congelado ? partes.map((p) => p.fija ?? 0) : repartir(presupuesto, partes);
 	return partes.map((p, i) => {
 		const hecho = comun
 			? (db

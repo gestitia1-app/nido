@@ -5,6 +5,8 @@ import {
 	cuentaComun,
 	datosMes,
 	deudaDelBote,
+	guardarCantidadesFijas,
+	guardarModoReparto,
 	guardarNomina,
 	guardarPresupuesto,
 	registrarAportacion,
@@ -31,6 +33,21 @@ export function load({ locals }) {
 }
 
 export const actions = {
+	modo: async ({ request }) => {
+		guardarModoReparto((await request.formData()).get('modo') === 'nomina' ? 'nomina' : 'fijo');
+		return { donde: 'modo', ok: true };
+	},
+	fijas: async ({ request }) => {
+		const f = await request.formData();
+		const cantidades: Record<number, number> = {};
+		for (const id of f.getAll('usuarioId').map(Number)) {
+			const c = aCentimos(String(f.get(`fija-${id}`) ?? ''));
+			if (!c || c <= 0) return fail(400, { donde: 'fijas', error: 'Pon lo que aporta cada uno al mes.' });
+			cantidades[id] = c;
+		}
+		guardarCantidadesFijas(cantidades, mesDe(hoy()));
+		return { donde: 'fijas', ok: true };
+	},
 	nominas: async ({ request }) => {
 		const f = await request.formData();
 		const mes = mesDe(hoy());
